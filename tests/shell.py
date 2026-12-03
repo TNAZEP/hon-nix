@@ -90,9 +90,34 @@ def run_session(source, directory):
     original_entrypoint = entrypoint.read_text()
     panel_binding = '        content: displayedPanel === "launcher"'
     assert panel_binding in original_entrypoint, "Update fixture injection for the shell panel binding"
+    keyboard_test_ipc = '''        function inputMethodTest(): string {
+            function find(item) {
+                if (item.objectName === "keyboard-switch") return item;
+                for (const child of item.children || []) {
+                    const found = find(child);
+                    if (found) return found;
+                }
+                return null;
+            }
+            return JSON.stringify({
+                keyboard: SystemStatus.keyboard,
+                available: SystemStatus.inputMethodAvailable,
+                busy: SystemStatus.inputMethodBusy,
+                error: SystemStatus.inputMethodError,
+                buttons: testBars.instances.map(window => {
+                    const button = find(window.contentItem);
+                    const point = button.mapToItem(window.contentItem, button.width / 2, button.height / 2);
+                    return {screen: window.screen.name, x: point.x, y: point.y, text: button.text, enabled: button.enabled};
+                })
+            });
+        }
+'''
     entrypoint.write_text(original_entrypoint.replace(
+        '    Variants {\n        model: Quickshell.screens\n        Bar {}',
+        '    Variants {\n        id: testBars\n        model: Quickshell.screens\n        Bar {}'
+    ).replace(
         '        function launcher(): void {',
-        '        function bluetoothTest(): void { ShellState.toggle("bluetooth-test"); }\n        function wifiTest(): void { ShellState.toggle("wifi-test"); }\n        function launcher(): void {'
+        keyboard_test_ipc + '        function bluetoothTest(): void { ShellState.toggle("bluetooth-test"); }\n        function wifiTest(): void { ShellState.toggle("wifi-test"); }\n        function launcher(): void {'
     ).replace(panel_binding,
               '        content: displayedPanel === "bluetooth-test" ? bluetoothTest : displayedPanel === "wifi-test" ? wifiTest : displayedPanel === "launcher"'
     ).replace('    Osd {}', '    Component { id: bluetoothTest; BluetoothHarness {} }\n    Component { id: wifiTest; WifiHarness {} }\n    Osd {}'))
@@ -119,6 +144,28 @@ def run_session(source, directory):
     hyprctl.write_text(f'#!{shutil.which("bash")}\nprintf \'%s\\n\' \'{{"keyboards":[{{"main":true,"active_keymap":"Swedish"}}]}}\'\n')
     hyprctl.chmod(0o755)
     data["commands"]["hyprctl"] = str(hyprctl)
+    input_state = directory / "input-method.json"
+    input_state.write_text(json.dumps({"method": "keyboard-se", "running": True, "reject": False}))
+    input_remote = directory / "fcitx5-remote"
+    input_remote.write_text(f'''#!{sys.executable}
+import json, sys
+from pathlib import Path
+path = Path({str(input_state)!r})
+state = json.loads(path.read_text())
+if not state["running"]: sys.exit(1)
+if "-n" in sys.argv:
+    print(state["method"])
+elif "-s" in sys.argv:
+    if state["reject"]: sys.exit(7)
+    selected = sys.argv[-1]
+    assert selected in ("keyboard-se", "mozc")
+    state["method"] = selected
+    path.write_text(json.dumps(state))
+else:
+    sys.exit(2)
+''')
+    input_remote.chmod(0o755)
+    data["commands"]["inputMethod"] = str(input_remote)
     brightness_state = directory / "brightness.json"
     brightness_state.write_text(json.dumps({"device": "", "value": 50}))
     brightnessctl = directory / "brightnessctl"
@@ -222,6 +269,30 @@ context.objects = [
             time.sleep(0.15)
 
         wait_for(lambda: len(status()["screens"]) == 2 and fixture.listeners, "two bars and Hyprland IPC")
+        def input_method():
+            return json.loads(ipc("inputMethodTest"))
+
+        wait_for(lambda: input_method()["available"], "input method discovery")
+        assert input_method()["keyboard"] == "se"
+        for expected in ["jp", "se"]:
+            button = next(b for b in input_method()["buttons"] if b["screen"] == "HEADLESS-1")
+            subprocess.run(["swaymsg", f"seat seat0 cursor set {round(button['x']) + 8} {round(button['y']) + 8}"], check=True, stdout=subprocess.DEVNULL)
+            time.sleep(0.15)
+            subprocess.run(["wlrctl", "pointer", "click", "left"], check=True, stdout=subprocess.DEVNULL)
+            wait_for(lambda: input_method()["keyboard"] == expected and not input_method()["busy"], "bar switches Swedish/Japanese")
+            assert all(b["text"] == expected for b in input_method()["buttons"]), "Both monitors show the same input method"
+            assert status()["panel"] == "", "Keyboard button must not open controls"
+        input_state.write_text(json.dumps({"method": "mozc", "running": True, "reject": False}))
+        wait_for(lambda: input_method()["keyboard"] == "jp", "bar follows external input-method changes")
+        input_state.write_text(json.dumps({"method": "mozc", "running": True, "reject": True}))
+        subprocess.run(["wlrctl", "pointer", "click", "left"], check=True, stdout=subprocess.DEVNULL)
+        wait_for(lambda: input_method()["error"] != "" and not input_method()["busy"], "input-method failure reported")
+        assert input_method()["keyboard"] == "jp", "Failed switch must not falsely change the displayed input method"
+        input_state.write_text(json.dumps({"method": "mozc", "running": False, "reject": False}))
+        wait_for(lambda: not input_method()["available"], "input-method daemon disappears")
+        assert all(not b["enabled"] for b in input_method()["buttons"])
+        input_state.write_text(json.dumps({"method": "keyboard-se", "running": True, "reject": False}))
+        wait_for(lambda: input_method()["available"] and input_method()["keyboard"] == "se", "input-method daemon recovers")
         time.sleep(0.5)
         for output, workspace in [(0, 2), (1, 12)]:
             subprocess.run(["swaymsg", f"seat seat0 cursor set {output * 1920 + 90} 18"], check=True, stdout=subprocess.DEVNULL)

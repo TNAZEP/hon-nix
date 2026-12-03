@@ -94,11 +94,14 @@ PanelWindow {
         }
         Separator { visible: root.width >= 1400 }
         Readout {
+            objectName: "keyboard-switch"
             visible: root.width >= 1400
             prefix: "key: "
-            text: SystemStatus.keyboard.toLowerCase().includes("swedish") ? "se" : SystemStatus.keyboard
-            hint: "Keyboard layout: " + SystemStatus.keyboard
-            onClicked: ShellState.toggle("controls")
+            focusPolicy: Qt.NoFocus
+            text: SystemStatus.keyboard
+            enabled: SystemStatus.inputMethodAvailable && !SystemStatus.inputMethodBusy
+            hint: SystemStatus.inputMethodError || (SystemStatus.inputMethodAvailable ? "Swedish ↔ Japanese · click or Ctrl+Space" : "Focus a text field to switch input methods; Fcitx 5 must be running")
+            onClicked: SystemStatus.toggleInputMethod()
         }
         Separator { visible: root.width >= 1400 }
         Readout {

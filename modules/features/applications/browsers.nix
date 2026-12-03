@@ -1,5 +1,8 @@
+{ inputs, ... }:
 {
-  flake.nixosModules.browsers = { config, ... }: {
+  flake.nixosModules.browsers = { config, pkgs, ... }: {
+    environment.systemPackages = [ inputs.zen-browser.packages.${pkgs.stdenv.hostPlatform.system}.beta ];
+
     home-manager.users.${config.hon.user.username} = {
       programs.firefox = {
         enable = true;

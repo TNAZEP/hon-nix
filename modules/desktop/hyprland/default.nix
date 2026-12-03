@@ -82,6 +82,7 @@
             };
             render = {
               cm_enabled = true;
+              # Switch only for fullscreen HDR content; keep the desktop in SDR.
               cm_auto_hdr = 2;
             };
             animations.enabled = true;

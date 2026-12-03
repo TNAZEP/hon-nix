@@ -6,6 +6,7 @@
       portals
       plasma
       theming
+      inputMethod
       hyprland
       honShell
     ];

@@ -40,10 +40,6 @@
                 on-timeout = dpms "off";
                 on-resume = dpms "on";
               }
-              {
-                timeout = 7200;
-                on-timeout = "${pkgs.systemd}/bin/systemctl suspend";
-              }
             ];
           };
         };

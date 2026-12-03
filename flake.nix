@@ -10,6 +10,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    zen-browser = {
+      url = "github:0xc000022070/zen-browser-flake/beta";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -37,9 +43,11 @@
       ];
       perSystem = { pkgs, ... }: {
         packages.capture-view = pkgs.callPackage ./pkgs/capture-view.nix { };
+        packages.debriddownloader = pkgs.callPackage ./pkgs/debriddownloader.nix { };
         packages.es-de = pkgs.callPackage ./pkgs/es-de.nix { };
         formatter = pkgs.nixfmt-tree;
         checks.maintenance = import ./tests/maintenance.nix { inherit pkgs; };
+        checks.printing = import ./tests/printing.nix { inherit pkgs; };
         checks.foundation = import ./tests/foundation.nix {
           flake = inputs.self;
           inherit pkgs;

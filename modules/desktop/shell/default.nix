@@ -45,6 +45,7 @@
             "kcm_networkmanagement"
           ];
           hyprctl = "hyprctl";
+          inputMethod = "${config.i18n.inputMethod.package}/bin/fcitx5-remote";
           brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
           awww = "${pkgs.awww}/bin/awww";
         };

@@ -38,8 +38,14 @@
           nerd-fonts.bigblue-terminal
         ];
         fonts.fontconfig.defaultFonts = {
-          sansSerif = [ appearance.font.sans ];
-          monospace = [ appearance.font.monospace ];
+          sansSerif = [
+            appearance.font.sans
+            "Noto Sans CJK JP"
+          ];
+          monospace = [
+            appearance.font.monospace
+            "Noto Sans Mono CJK JP"
+          ];
         };
 
         home-manager.users.${config.hon.user.username} = { lib, ... }: {

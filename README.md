@@ -105,8 +105,58 @@ selection in `~/.config/hon-shell/appearance.ini` (or under `XDG_CONFIG_HOME`).
 Advanced network configuration and Bluetooth pairing open KDE tools.
 Notification history lasts for the current shell session.
 
+Click the bar's `key:` button to switch between Swedish (`se`) and Japanese
+(`jp`), or press Ctrl+Space in a text field. Japanese input uses Fcitx5/Mozc:
+type romaji, use Space to choose a conversion, and Enter to commit it. The
+physical keyboard remains Swedish, and the input mode is shared across apps.
+Noto CJK fonts provide Japanese glyphs. After first enabling this feature,
+rebuild and log out/back in so applications inherit the input-method setup.
+
 GTK and KDE appearance are managed by Home Manager. KDE's automatic GTK
 synchronization is disabled to avoid competing runtime settings updates.
+
+### HDR
+
+The desktop stays in SDR. Hyprland's `render.cm_auto_hdr = 2` switches to HDR
+for fullscreen HDR content and returns to SDR afterward. The primary display
+uses 10-bit output; 10-bit alone does not enable HDR.
+
+mpv uses native Wayland/Vulkan output and signals the source video's color
+space. Play an HDR video on the primary display and press `f` for fullscreen.
+To test before rebuilding:
+
+```bash
+mpv --vo=gpu-next --gpu-api=vulkan --gpu-context=waylandvk --target-colorspace-hint=yes --target-colorspace-hint-mode=source --fullscreen /path/to/hdr-video.mkv
+```
+
+Games also need an HDR-capable Wine/Proton output path and HDR enabled in the
+game. Recent GE-Proton builds using native Wayland need `PROTON_FORCE_HDR=1`
+with Hyprland's automatic switching: otherwise Wine can report the currently
+SDR desktop to the game, which then never requests HDR. For a native HDR game,
+set `PROTON_ENABLE_WAYLAND=1 PROTON_FORCE_HDR=1` in its launcher environment
+(or before `%command%` in Steam). Keep this override specific to games played
+on the HDR-capable primary display. It exposes HDR to the game; Hyprland still
+controls when the display switches. See the
+[GE-Proton HDR documentation](https://github.com/GloriousEggroll/proton-ge-custom#hdr).
+
+Alternatively, a per-game Steam launch option using Gamescope is:
+
+```text
+ENABLE_GAMESCOPE_WSI=1 DXVK_HDR=1 gamescope --backend wayland -f -W 2560 -H 1440 --hdr-enabled -- %command%
+```
+
+This uses the installed Gamescope and its WSI layer. Compatibility depends on
+the game and Proton version. Avoid SDR-to-HDR conversion or forced HDR output
+when testing whether a game actually produces HDR.
+
+### Entertainment
+
+The entertainment module includes Stremio, Elisa, Dragon, and DebridDownloader.
+DebridDownloader is pinned to its official Linux release and can be opened from
+the application launcher or with `debriddownloader`. Connect your debrid account
+inside the app. To run it before rebuilding, use `nix run .#debriddownloader`.
+GNOME Keyring provides its account-token storage. After first enabling the
+module, rebuild and log out/back in to activate and unlock the keyring at login.
 
 ## Retro gaming
 
@@ -151,6 +201,28 @@ systemctl status ollama docker-odysseus docker-odysseus-chromadb docker-odysseus
 journalctl -u docker-odysseus -b
 docker logs odysseus
 ```
+
+### Printing and photos
+
+Network printing uses CUPS and Avahi/mDNS through the `printing` feature.
+Brother lists the DCP-J4250N as supporting
+[driverless IPP Everywhere printing](https://faq.brother.co.jp/app/answers/detail/a_id/9417/).
+KDE Print Settings is available for inspecting queues and printer options.
+Midgar creates `Brother_DCP_J4250N` as the default printer using
+`ipp://192.168.10.175/ipp/print`. Setup retries every two minutes until the
+printer is reachable, without blocking rebuilds when it is off. Keep that
+address reserved in your router, or update it in `hosts/midgar/printer.nix`.
+Use `sudo systemctl start brother-printer` to retry immediately and
+`journalctl -b -u brother-printer` to inspect setup.
+
+digiKam is included for photo work. Open an image in its editor and use
+**File → Print image** (Ctrl+P), or **Tools → Print Creator** from the main
+window for photo layouts. Match the paper size and photo-paper type to the
+paper loaded in the printer. See the
+[digiKam printing guide](https://docs.digikam.org/en/image_editor/basic_operations.html#printing-images).
+The Brother advertises L-size and 4×6-inch photo paper, glossy media, and high
+print quality through IPP. Select those options per photo job rather than
+changing the defaults for ordinary documents.
 
 ## Maintenance
 

@@ -1,7 +1,6 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../theme"
 
 QtObject {
@@ -9,7 +8,23 @@ QtObject {
     property int cpu: -1
     property var cpuHistory: [0, 0, 0, 0]
     property var previousCpu: null
-    property string keyboard: Theme.values.keyboard
+    property string currentInputMethod: ""
+    readonly property string keyboard: currentInputMethod === "mozc" ? "jp" : Theme.values.keyboard
+    property bool inputMethodAvailable: false
+    readonly property bool inputMethodBusy: inputMethodWriter.running
+    property string inputMethodError: ""
+
+    function refreshInputMethod() {
+        if (!inputMethodReader.running && !inputMethodWriter.running)
+            inputMethodReader.running = true;
+    }
+    function toggleInputMethod() {
+        if (!inputMethodAvailable || inputMethodBusy)
+            return;
+        inputMethodError = "";
+        inputMethodWriter.command = [Theme.values.commands.inputMethod, "--check", "-s", currentInputMethod === "mozc" ? "keyboard-" + Theme.values.keyboard : "mozc"];
+        inputMethodWriter.running = true;
+    }
     property FileView cpuFile: FileView {
         path: "/proc/stat"
         onLoaded: {
@@ -34,27 +49,34 @@ QtObject {
         repeat: true
         onTriggered: root.cpuFile.reload()
     }
-    property Process devices: Process {
-        command: [Theme.values.commands.hyprctl, "-j", "devices"]
+    property Process inputMethodReader: Process {
+        property string result: ""
+        command: [Theme.values.commands.inputMethod, "--check", "-n"]
         running: true
+        onRunningChanged: if (running)
+            result = ""
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const keyboards = JSON.parse(text).keyboards || [];
-                    const main = keyboards.find(k => k.main) || keyboards[0];
-                    if (main)
-                        root.keyboard = main.active_keymap;
-                } catch (error) {
-                    console.warn("Cannot read keyboard layout:", error);
-                }
-            }
+            onStreamFinished: root.inputMethodReader.result = text.trim()
+        }
+        stderr: StdioCollector {}
+        onExited: (code, status) => {
+            root.inputMethodAvailable = code === 0 && (result === "mozc" || result === "keyboard-" + Theme.values.keyboard);
+            if (root.inputMethodAvailable)
+                root.currentInputMethod = result;
         }
     }
-    property Connections events: Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name === "activelayout")
-                root.devices.running = true;
+    property Process inputMethodWriter: Process {
+        stdout: StdioCollector {}
+        stderr: StdioCollector {}
+        onExited: (code, status) => {
+            root.inputMethodError = code === 0 ? "" : "Could not switch input method. Check that Fcitx 5 is running.";
+            Qt.callLater(root.refreshInputMethod);
         }
+    }
+    property Timer inputMethodTimer: Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: root.refreshInputMethod()
     }
 }

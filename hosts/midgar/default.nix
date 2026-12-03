@@ -3,6 +3,7 @@
   flake.nixosConfigurations.midgar = inputs.nixpkgs.lib.nixosSystem {
     modules = [
       ./hardware.nix
+      ./printer.nix
       ./disko.nix
       inputs.disko.nixosModules.disko
       inputs.self.nixosModules.core
@@ -19,6 +20,7 @@
       inputs.self.nixosModules.media
       inputs.self.nixosModules.entertainment
       inputs.self.nixosModules.graphics
+      inputs.self.nixosModules.printing
       inputs.self.nixosModules.devTools
       inputs.self.nixosModules.git
       inputs.self.nixosModules.java
